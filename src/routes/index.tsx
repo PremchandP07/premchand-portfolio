@@ -33,12 +33,13 @@ function ResumeButton() {
 function Index() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [active, setActive] = useState('home');
-  const [expanded, setExpanded] = useState<number | null>(0);
+  const [expandedItems, setExpandedItems] = useState<number[]>(() => experiences.map((_, index) => index));
   const [pipelineIndex, setPipelineIndex] = useState(0);
   const [caseIndex, setCaseIndex] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const currentProject = caseIndex === null ? undefined : projects[caseIndex];
   const currentPipeline = pipeline[pipelineIndex] ?? pipeline[0];
+  const toggleExperience = (index: number) => setExpandedItems((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index]);
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
@@ -62,7 +63,7 @@ function Index() {
 
   return <>
     <header className="container site-nav">
-      <a className="logo" href="#home" aria-label="Premchand P home">P.</a>
+      <a className="brand-wordmark" href="#home" aria-label="Premchand P home">PREMCHAND <span className="brand-initial">P</span></a>
       <nav className={`nav-links ${menuOpen ? 'open' : ''}`} aria-label="Main navigation">
         {navigation.map(([id, label]) => <a key={id} href={`#${id}`} className={active === id ? 'active' : ''} onClick={() => setMenuOpen(false)}>{label}</a>)}
       </nav>
@@ -98,7 +99,7 @@ function Index() {
       <section id="experience" className="section"><div className="container">
         <SectionHeader label="03 / TEST" note="LEARNING THROUGH REAL-WORLD EXECUTION" />
         <h2 className="section-title">Experience built<br /><em>through execution.</em></h2>
-        <div className="experience-list">{experiences.map((experience, index) => <article className="experience-row" key={experience.company}><div className="experience-date">{experience.date}<span>REMOTE / INTERNSHIP</span></div><div className="experience-detail"><Button className="experience-summary" variant="tool" onClick={() => setExpanded(expanded === index ? null : index)} aria-expanded={expanded === index} aria-controls={`experience-${index}`}><div><h3>{experience.company}</h3><p>{experience.role}</p></div>{expanded === index ? <ChevronUp /> : <ChevronDown />}</Button><div className="skill-tags">{experience.tags.map((tag) => <span className="skill-tag" key={tag}>{tag}</span>)}</div>{expanded === index && <ul id={`experience-${index}`} className="experience-points">{experience.points.map((point) => <li key={point}>{point}</li>)}</ul>}</div></article>)}</div>
+        <div className="experience-list">{experiences.map((experience, index) => { const isExpanded = expandedItems.includes(index); return <article className="experience-row" key={experience.company}><div className="experience-date">{experience.date}<span>REMOTE / INTERNSHIP</span></div><div className="experience-detail"><Button className="experience-summary" variant="tool" onClick={() => toggleExperience(index)} aria-expanded={isExpanded} aria-controls={`experience-${index}`}><div><h3>{experience.company}</h3><p>{experience.role}</p></div>{isExpanded ? <ChevronUp /> : <ChevronDown />}</Button><div className="skill-tags">{experience.tags.map((tag) => <span className="skill-tag" key={tag}>{tag}</span>)}</div>{isExpanded && <ul id={`experience-${index}`} className="experience-points">{experience.points.map((point) => <li key={point}>{point}</li>)}</ul>}</div></article>; })}</div>
       </div></section>
       <section id="projects" className="section projects-section"><div className="container">
         <SectionHeader label="04 / CONTAINERIZE" note="SELECTED ENGINEERING PROJECTS" />

@@ -57,6 +57,9 @@ button { cursor: pointer; }
 .container { width: min(1320px, calc(100% - 112px)); margin-inline: auto; }
 .site-nav { height: 86px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); position: relative; z-index: 30; }
 .logo { font: 500 43px/1 var(--font-serif); color: var(--primary); }
+.brand-wordmark { font-family: var(--font-serif); font-weight: 500; font-size: 21px; line-height: 1; letter-spacing: 0.16em; color: var(--primary); white-space: nowrap; display: inline-flex; align-items: baseline; gap: 0.28em; transition: color .25s; }
+.brand-wordmark .brand-initial { color: var(--gold-bright); font-weight: 600; letter-spacing: 0.08em; }
+.brand-wordmark:hover { color: var(--gold-bright); }
 .nav-links { display: flex; align-items: center; gap: 30px; }
 .nav-links a { font-size: 11px; color: var(--muted-foreground); padding: 12px 0; position: relative; }
 .nav-links a:hover, .nav-links a.active { color: var(--primary); }
@@ -133,11 +136,13 @@ button { cursor: pointer; }
 .experience-date span { display: block; color: var(--muted-foreground); font-size: 9px; margin-top: 7px; }
 .experience-detail { border-left: 1px solid var(--border); padding-left: 30px; position: relative; }
 .experience-detail:before { position: absolute; content: ''; width: 7px; height: 7px; border: 1px solid var(--primary); background: var(--accent); left: -4px; top: 9px; border-radius: 50%; }
-.experience-summary { width: 100%; display: flex; justify-content: space-between; align-items: center; text-align: left; }
-.experience-summary h3 { font: 400 27px var(--font-serif); color: var(--foreground); margin: 0; }
-.experience-summary p { font-size: 11px; margin: 7px 0 14px; color: var(--muted-foreground); }
-.experience-points { padding-left: 15px; font-size: 12px; line-height: 1.85; color: var(--muted-foreground); max-width: 730px; }
-.experience-points li { padding: 4px 0; }
+.experience-summary { width: 100%; height: auto; padding: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; text-align: left; white-space: normal; }
+.experience-summary svg { margin-top: 8px; flex-shrink: 0; }
+.experience-summary h3 { font: 400 27px/1.15 var(--font-serif); color: var(--foreground); margin: 0; }
+.experience-summary p { font-size: 11px; margin: 6px 0 14px; color: var(--muted-foreground); }
+.experience-points { margin: 18px 0 0; padding-left: 16px; list-style: none; font-size: 12px; line-height: 1.85; color: var(--muted-foreground); max-width: 730px; animation: reveal .35s ease both; }
+.experience-points li { position: relative; padding: 4px 0; }
+.experience-points li:before { content: ''; position: absolute; left: -14px; top: 13px; width: 4px; height: 4px; border-radius: 50%; background: var(--primary); }
 .projects-section { background: var(--secondary); }
 .project-heading { display: flex; justify-content: space-between; align-items: end; margin-bottom: 40px; }
 .project-heading p { color: var(--muted-foreground); font: 10px var(--font-mono); }
@@ -234,6 +239,7 @@ button { cursor: pointer; }
 @media (min-width: 1600px) { .hero { min-height: 770px; } .hero h1 { font-size: 124px; } .hero h1 em { font-size: 126px; } .hero-bottom { margin-top: 95px; } }
 @media (max-width: 1100px) {
   .container { width: calc(100% - 64px); }
+  .brand-wordmark { font-size: 16px; letter-spacing: 0.12em; }
   .nav-links { gap: 20px; }
   .nav-availability { display: none; }
   .hero h1 { font-size: 91px; } .hero h1 em { font-size: 96px; }
@@ -251,6 +257,7 @@ button { cursor: pointer; }
   .container { width: calc(100% - 40px); }
   .site-nav { height: 70px; }
   .logo { font-size: 36px; }
+  .brand-wordmark { font-size: 17px; letter-spacing: 0.14em; }
   .mobile-toggle { display: flex; }
   .nav-links { display: none; position: absolute; top: 69px; left: -20px; right: -20px; padding: 24px; background: var(--secondary); border-bottom: 1px solid var(--border); grid-template-columns: 1fr 1fr; gap: 8px 24px; }
   .nav-links.open { display: grid; }
@@ -303,5 +310,5 @@ button { cursor: pointer; }
   .progress-rail { right: 7px; }
   .case-dialog { padding: 25px; } .case-dialog h2 { font-size: 31px; }
 }
-@media (max-width: 380px) { .hero h1 { font-size: 43px; } .hero h1 em { font-size: 62px; } .hero-edition { display: none; } .section-title { font-size: 35px; } }
+@media (max-width: 380px) { .brand-wordmark { font-size: 15px; letter-spacing: 0.11em; } .hero h1 { font-size: 43px; } .hero h1 em { font-size: 62px; } .hero-edition { display: none; } .section-title { font-size: 35px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *:before, *:after { animation: none !important; transition: none !important; } }
