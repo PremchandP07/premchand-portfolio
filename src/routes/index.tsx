@@ -1,8 +1,11 @@
 import { ClientOnly, createFileRoute } from '@tanstack/react-router';
+import { useServerFn } from '@tanstack/react-start';
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Activity, ArrowDown, ArrowRight, ArrowUpRight, Award, Box, Check, ChevronDown, ChevronUp, Cloud, Code2, Database, Download, FileText, GitBranch, Github, Layers3, Mail, MapPin, Menu, Monitor, Phone, Play, Server, ShieldCheck, Terminal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { certifications, contact, createContactHref, experiences, pipeline, projects, skillGroups } from '@/lib/portfolio-data';
+import { submitContactMessage } from '@/lib/contact.functions';
+import { contactSubmissionSchema, type ContactFieldName } from '@/lib/contact-schema';
+import { certifications, contact, experiences, pipeline, projects, skillGroups } from '@/lib/portfolio-data';
 
 const TechnologyOrbit = lazy(() => import('@/components/technology-orbit'));
 const navigation = [ ['home', 'Home'], ['about', 'About'], ['skills', 'Skills'], ['experience', 'Experience'], ['projects', 'Projects'], ['pipeline', 'Pipeline'], ['certifications', 'Certifications'], ['contact', 'Contact'] ];
@@ -36,7 +39,12 @@ function Index() {
   const [expandedItems, setExpandedItems] = useState<number[]>(() => experiences.map((_, index) => index));
   const [pipelineIndex, setPipelineIndex] = useState(0);
   const [caseIndex, setCaseIndex] = useState<number | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<ContactFieldName, string>>>({});
+  const [formFeedback, setFormFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const formStartedAt = useRef<number>(0);
   const dialog = useRef<HTMLDialogElement>(null);
+  const submitContact = useServerFn(submitContactMessage);
   const currentProject = caseIndex === null ? undefined : projects[caseIndex];
   const currentPipeline = pipeline[pipelineIndex] ?? pipeline[0];
   const toggleExperience = (index: number) => setExpandedItems((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index]);
@@ -51,14 +59,62 @@ function Index() {
   }, []);
 
   useEffect(() => {
+    formStartedAt.current = Date.now();
+  }, []);
+
+  useEffect(() => {
     if (caseIndex !== null) dialog.current?.showModal();
     else dialog.current?.close();
   }, [caseIndex]);
 
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    window.location.href = createContactHref({ name: String(data.get('name') ?? ''), email: String(data.get('email') ?? ''), subject: String(data.get('subject') ?? ''), message: String(data.get('message') ?? '') });
+    if (isSubmitting) return;
+
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const payload = {
+      name: String(data.get('name') ?? ''),
+      email: String(data.get('email') ?? ''),
+      subject: String(data.get('subject') ?? ''),
+      message: String(data.get('message') ?? ''),
+      website: String(data.get('website') ?? ''),
+      startedAt: formStartedAt.current || Date.now(),
+    };
+
+    const parsed = contactSubmissionSchema.safeParse(payload);
+    if (!parsed.success) {
+      const nextErrors: Partial<Record<ContactFieldName, string>> = {};
+      for (const issue of parsed.error.issues) {
+        const key = issue.path[0];
+        if (key === 'name' || key === 'email' || key === 'subject' || key === 'message') {
+          if (!nextErrors[key]) nextErrors[key] = issue.message;
+        }
+      }
+      setFieldErrors(nextErrors);
+      setFormFeedback({ type: 'error', message: 'Please review the highlighted fields and try again.' });
+      return;
+    }
+
+    setFieldErrors({});
+    setFormFeedback(null);
+    setIsSubmitting(true);
+
+    try {
+      const result = await submitContact({ data: payload });
+      if (result.ok) {
+        form.reset();
+        formStartedAt.current = Date.now();
+        setFormFeedback({ type: 'success', message: 'Thank you — your message has been received. I will respond shortly.' });
+      } else {
+        if (result.fieldErrors) setFieldErrors(result.fieldErrors);
+        setFormFeedback({ type: 'error', message: result.error });
+      }
+    } catch {
+      setFormFeedback({ type: 'error', message: 'Unable to submit your message right now. Please try again shortly.' });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return <>
@@ -123,7 +179,7 @@ function Index() {
       </div></section>
       <section id="contact" className="section"><div className="container">
         <SectionHeader label="07 / CONNECT" note="THE NEXT DEPLOYMENT STARTS WITH A CONVERSATION" />
-        <div className="contact-grid"><div><h2 className="section-title">Let’s build<br /><em>something reliable.</em></h2><p className="contact-copy">Interested in cloud infrastructure, DevOps automation, CI/CD and building reliable systems? Let’s connect.</p><div className="contact-links"><a href={`mailto:${contact.email}`}><Mail />{contact.email}</a><a href="tel:+919677509465"><Phone />{contact.phone}</a><span><MapPin />{contact.location}</span></div><div className="social-links">{contact.linkedinUrl ? <a href={contact.linkedinUrl} target="_blank" rel="noreferrer">LINKEDIN ↗</a> : <span title="LinkedIn URL not yet provided">LINKEDIN / PENDING</span>}{contact.githubUrl ? <a href={contact.githubUrl} target="_blank" rel="noreferrer">GITHUB ↗</a> : <span title="GitHub URL not yet provided">GITHUB / PENDING</span>}</div></div><form className="contact-form" onSubmit={sendMessage}><label>NAME<input name="name" required autoComplete="name" placeholder="Your name" /></label><label>EMAIL<input name="email" type="email" required autoComplete="email" placeholder="you@example.com" /></label><label className="full">SUBJECT<input name="subject" required placeholder="Let’s talk about…" /></label><label className="full">MESSAGE<textarea name="message" required placeholder="Tell me what you have in mind." /></label><div className="full form-action"><Button type="submit" variant="editorial">SEND MESSAGE <ArrowUpRight /></Button><span>Opens your email application.</span></div></form></div>
+        <div className="contact-grid"><div><h2 className="section-title">Let’s build<br /><em>something reliable.</em></h2><p className="contact-copy">Interested in cloud infrastructure, DevOps automation, CI/CD and building reliable systems? Let’s connect.</p><div className="contact-links"><a href={`mailto:${contact.email}`}><Mail />{contact.email}</a><a href="tel:+919677509465"><Phone />{contact.phone}</a><span><MapPin />{contact.location}</span></div><div className="social-links">{contact.linkedinUrl ? <a href={contact.linkedinUrl} target="_blank" rel="noreferrer">LINKEDIN ↗</a> : <span title="LinkedIn URL not yet provided">LINKEDIN / PENDING</span>}{contact.githubUrl ? <a href={contact.githubUrl} target="_blank" rel="noreferrer">GITHUB ↗</a> : <span title="GitHub URL not yet provided">GITHUB / PENDING</span>}</div></div><form className="contact-form" onSubmit={sendMessage} noValidate><input className="hp-field" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" /><label>NAME<input name="name" required maxLength={100} autoComplete="name" placeholder="Your name" disabled={isSubmitting} aria-invalid={Boolean(fieldErrors.name)} />{fieldErrors.name && <span className="field-error">{fieldErrors.name}</span>}</label><label>EMAIL<input name="email" type="email" required maxLength={255} autoComplete="email" placeholder="you@example.com" disabled={isSubmitting} aria-invalid={Boolean(fieldErrors.email)} />{fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}</label><label className="full">SUBJECT<input name="subject" required maxLength={160} placeholder="Let’s talk about…" disabled={isSubmitting} aria-invalid={Boolean(fieldErrors.subject)} />{fieldErrors.subject && <span className="field-error">{fieldErrors.subject}</span>}</label><label className="full">MESSAGE<textarea name="message" required maxLength={4000} placeholder="Tell me what you have in mind." disabled={isSubmitting} aria-invalid={Boolean(fieldErrors.message)} />{fieldErrors.message && <span className="field-error">{fieldErrors.message}</span>}</label>{formFeedback && <div className={`full form-feedback ${formFeedback.type === 'success' ? 'is-success' : 'is-error'}`} role={formFeedback.type === 'error' ? 'alert' : 'status'}>{formFeedback.message}</div>}<div className="full form-action"><Button type="submit" variant="editorial" disabled={isSubmitting} aria-busy={isSubmitting}>{isSubmitting ? 'SENDING…' : 'SEND MESSAGE'} {!isSubmitting && <ArrowUpRight />}</Button><span>Direct inquiry form.</span></div></form></div>
       </div></section>
     </main>
     <footer className="container footer"><div className="footer-main"><a href="#home" className="footer-name"><span className="logo">P.</span><div><strong>PREMCHAND P</strong><small>DEVOPS ENGINEER</small><small>AWS · CI/CD · DOCKER · KUBERNETES</small></div></a><div className="footer-links"><a href="#about">About</a><a href="#projects">Projects</a><a href={`mailto:${contact.email}`}>Email <ArrowUpRight size={10} /></a><a href="#home" aria-label="Back to top"><ArrowUpRight size={16} /></a></div></div><div className="footer-bottom"><span>© 2026 PREMCHAND P. ALL RIGHTS RESERVED.</span><span>PRECISION IN CODE. PURPOSE IN EVERY DEPLOY.</span></div></footer>

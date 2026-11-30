@@ -34,3 +34,4 @@ use the editor.
 - Keep factual content and configurable contact links in a shared data module so unprovided URLs remain unavailable rather than fabricated.
 - Load the Three.js orbit lazily behind ClientOnly because its texture construction depends on browser canvas APIs.
 - Keep visual roles and editorial styles in the global token-based design system so all sections share the same visual identity.
+- Process portfolio contact submissions through a validated TanStack Start server function backed by `public.contact_submissions` in Lovable Cloud so messages are validated, spam-checked, and persisted server-side.
