@@ -1,4 +1,4 @@
-export const contact = { email: 'premchandp.cse@gmail.com', phone: '+91 96775 09465', location: 'Walajabad, Kanchipuram, Tamil Nadu, India', resumeUrl: null as string | null, githubUrl: null as string | null, linkedinUrl: null as string | null };
+export const contact = { email: 'premchandp.cse@gmail.com', phone: '+91 96775 09465', location: 'Walajabad, Kanchipuram, Tamil Nadu, India', resumeUrl: null as string | null, githubUrl: 'https://github.com/PremchandP07', linkedinUrl: 'https://www.linkedin.com/in/premchandp07' };
 
 export const skillGroups = [
   { title: 'Cloud & infrastructure', icon: 'cloud', skills: ['AWS EC2', 'S3', 'IAM', 'RDS', 'VPC', 'Load Balancer', 'Auto Scaling', 'CloudFormation — Basics'] },

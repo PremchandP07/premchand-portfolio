@@ -206,6 +206,8 @@ button { cursor: pointer; }
 .contact-links svg { width: 14px; height: 14px; color: var(--primary); }
 .contact-links a:hover { color: var(--primary); }
 .social-links { display: flex; gap: 23px; margin-top: 28px; font: 9px var(--font-mono); color: var(--muted-foreground); }
+.social-links a { transition: color .2s; }
+.social-links a:hover { color: var(--primary); }
 .social-links span { opacity: .65; }
 .contact-form { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .contact-form label { display: grid; gap: 10px; font: 9px var(--font-mono); color: var(--primary); }
