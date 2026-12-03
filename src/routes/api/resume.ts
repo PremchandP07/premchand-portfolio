@@ -27,13 +27,14 @@ function extractDriveConfirmUrl(html: string): string | null {
   return url.toString();
 }
 
-async function fetchPublicDrivePdf(downloadUrl: string): Promise<Uint8Array | null> {
+async function fetchPublicDrivePdf(downloadUrl: string): Promise<ArrayBuffer | null> {
   const headers = { Accept: 'application/pdf,application/octet-stream,*/*' };
   const firstResponse = await fetch(downloadUrl, { method: 'GET', redirect: 'follow', headers });
   if (!firstResponse.ok) return null;
 
-  const firstBytes = new Uint8Array(await firstResponse.arrayBuffer());
-  if (isPdfBytes(firstBytes)) return firstBytes;
+  const firstBuffer = await firstResponse.arrayBuffer();
+  const firstBytes = new Uint8Array(firstBuffer);
+  if (isPdfBytes(firstBytes)) return firstBuffer;
 
   const contentType = firstResponse.headers.get('content-type') ?? '';
   if (!contentType.includes('text/html')) return null;
@@ -45,8 +46,9 @@ async function fetchPublicDrivePdf(downloadUrl: string): Promise<Uint8Array | nu
   const confirmedResponse = await fetch(confirmUrl, { method: 'GET', redirect: 'follow', headers });
   if (!confirmedResponse.ok) return null;
 
-  const confirmedBytes = new Uint8Array(await confirmedResponse.arrayBuffer());
-  return isPdfBytes(confirmedBytes) ? confirmedBytes : null;
+  const confirmedBuffer = await confirmedResponse.arrayBuffer();
+  const confirmedBytes = new Uint8Array(confirmedBuffer);
+  return isPdfBytes(confirmedBytes) ? confirmedBuffer : null;
 }
 
 export const Route = createFileRoute('/api/resume')({
@@ -54,15 +56,15 @@ export const Route = createFileRoute('/api/resume')({
     handlers: {
       GET: async () => {
         try {
-          const pdfBytes = await fetchPublicDrivePdf(contact.resumeDriveDownloadUrl);
-          if (!pdfBytes) {
+          const pdfBuffer = await fetchPublicDrivePdf(contact.resumeDriveDownloadUrl);
+          if (!pdfBuffer) {
             return Response.json(
               { error: 'Resume PDF is currently unavailable. Please verify Google Drive link sharing permissions.' },
               { status: 502 },
             );
           }
 
-          return new Response(pdfBytes, {
+          return new Response(pdfBuffer, {
             status: 200,
             headers: {
               'Content-Type': 'application/pdf',
