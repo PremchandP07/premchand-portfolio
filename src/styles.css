@@ -84,8 +84,10 @@ button { cursor: pointer; }
 .hero-actions { display: flex; align-items: center; gap: 14px; margin-top: 30px; }
 .editorial-button { background: var(--primary); color: var(--background); border: 1px solid var(--primary); border-radius: 2px; height: 43px; padding: 0 21px; font: 500 9px var(--font-mono); transition: background .25s, transform .25s; box-shadow: none; }
 .editorial-button:hover { background: var(--gold-bright); transform: translateY(-2px); }
-.editorial-button-outline { background: transparent; color: var(--primary); border-color: var(--border); }
-.editorial-button-outline:hover { background: var(--secondary); }
+.editorial-button-outline { background: color-mix(in oklch, var(--primary) 7%, transparent); color: var(--gold-bright); border-color: color-mix(in oklch, var(--primary) 58%, transparent); transition: background .25s ease, border-color .25s ease, color .25s ease, transform .25s ease, box-shadow .25s ease; }
+.editorial-button-outline svg { transition: transform .25s ease; }
+.editorial-button-outline:hover { background: color-mix(in oklch, var(--primary) 16%, var(--secondary)); border-color: var(--gold-bright); color: var(--gold-bright); transform: translateY(-2px); box-shadow: 0 8px 24px color-mix(in oklch, var(--primary) 18%, transparent); }
+.editorial-button-outline:hover svg { transform: translateY(1.5px); }
 .editorial-tool { background: transparent; color: var(--primary); border: none; border-radius: 0; padding: 0; box-shadow: none; }
 .editorial-tool:hover { color: var(--gold-bright); }
 .orbit-scene { position: absolute; inset: 42px -110px 80px 43%; z-index: 2; }

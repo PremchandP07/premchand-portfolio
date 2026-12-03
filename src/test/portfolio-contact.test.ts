@@ -8,6 +8,13 @@ describe('Portfolio contact', () => {
     expect(contact.email).toBe('premchandp.cse@gmail.com');
   });
 
+  it('configures the Hero resume download from the verified Google Drive PDF with the requested filename', () => {
+    expect(contact.resumeUrl).toBe('/api/resume');
+    expect(contact.resumeFilename).toBe('Premchand_Resume.pdf');
+    expect(contact.resumeDriveFileId).toBe('1uxDytDyo_1KYgQaonUIK576l0ZvyCb3q');
+    expect(contact.resumeDriveDownloadUrl).toBe('https://drive.google.com/uc?export=download&id=1uxDytDyo_1KYgQaonUIK576l0ZvyCb3q');
+  });
+
   it('opens a correctly encoded email to the address supplied in the brief', () => {
     const href = createContactHref({ name: 'Recruiter', email: 'recruiter@example.com', subject: 'DevOps & cloud', message: 'Let’s connect.' });
     expect(href.startsWith('mailto:premchandp.cse@gmail.com?')).toBe(true);

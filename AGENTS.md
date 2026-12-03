@@ -35,3 +35,4 @@ use the editor.
 - Load the Three.js orbit lazily behind ClientOnly because its texture construction depends on browser canvas APIs.
 - Keep visual roles and editorial styles in the global token-based design system so all sections share the same visual identity.
 - Process portfolio contact submissions through a validated TanStack Start server function backed by `public.contact_submissions` and the Gmail connector gateway so messages are validated, spam-checked, persisted, and emailed server-side without exposing credentials.
+- Serve the public Google Drive resume PDF through a same-origin TanStack Start server route (`/api/resume`) with `Content-Disposition: attachment` so desktop and mobile browsers download it directly as `Premchand_Resume.pdf` without redirecting to Google Drive.

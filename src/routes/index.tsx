@@ -30,7 +30,7 @@ function SectionHeader({ label, note }: { label: string; note: string }) {
 }
 
 function ResumeButton() {
-  return contact.resumeUrl ? <Button variant="editorialOutline" asChild><a href={contact.resumeUrl} download><Download /> DOWNLOAD RESUME</a></Button> : <Button variant="editorialOutline" disabled title="Resume PDF has not been provided"><Download /> RESUME PENDING</Button>;
+  return contact.resumeUrl ? <Button variant="editorialOutline" asChild><a href={contact.resumeUrl} download={contact.resumeFilename}><Download /> DOWNLOAD RESUME</a></Button> : <Button variant="editorialOutline" disabled title="Resume PDF has not been provided"><Download /> RESUME PENDING</Button>;
 }
 
 function Index() {
