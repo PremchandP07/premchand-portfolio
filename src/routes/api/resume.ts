@@ -69,7 +69,7 @@ export const Route = createFileRoute('/api/resume')({
             headers: {
               'Content-Type': 'application/pdf',
               'Content-Disposition': `attachment; filename="${contact.resumeFilename}"`,
-              'Content-Length': String(pdfBytes.byteLength),
+              'Content-Length': String(pdfBuffer.byteLength),
               'X-Content-Type-Options': 'nosniff',
               'Cache-Control': 'public, max-age=300',
             },
