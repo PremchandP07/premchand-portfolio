@@ -1,3 +1,4 @@
+import nodemailer from 'nodemailer';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
 import {
   contactSubmissionSchema,
@@ -7,7 +8,6 @@ import {
 } from './contact-schema';
 
 const FIELD_NAMES: readonly ContactFieldName[] = ['name', 'email', 'subject', 'message'];
-const GMAIL_GATEWAY_URL = 'https://connector-gateway.lovable.dev/google_mail/gmail/v1';
 export const CONTACT_RECIPIENT_EMAIL = 'premchandp.cse@gmail.com';
 
 function toBase64(value: string): string {
@@ -42,7 +42,7 @@ export function buildContactNotificationEmail(input: {
   email: string;
   subject: string;
   message: string;
-}): { mimeMessage: string; raw: string } {
+}): { mimeMessage: string; raw: string; replyTo: string; subject: string; text: string } {
   const cleanName = sanitizeHeaderValue(input.name);
   const cleanEmail = sanitizeHeaderValue(input.email);
   const cleanSubject = sanitizeHeaderValue(input.subject);
@@ -60,10 +60,13 @@ export function buildContactNotificationEmail(input: {
     normalizedMessage,
   ].join('\r\n');
 
+  const replyTo = formatReplyTo(cleanName, cleanEmail);
+  const subjectLine = `[Portfolio Contact] ${cleanSubject}`;
+
   const mimeMessage = [
     `To: ${CONTACT_RECIPIENT_EMAIL}`,
-    `Reply-To: ${formatReplyTo(cleanName, cleanEmail)}`,
-    `Subject: ${encodeMimeHeader(`[Portfolio Contact] ${cleanSubject}`)}`,
+    `Reply-To: ${replyTo}`,
+    `Subject: ${encodeMimeHeader(subjectLine)}`,
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset="UTF-8"',
     'Content-Transfer-Encoding: 8bit',
@@ -72,36 +75,54 @@ export function buildContactNotificationEmail(input: {
   ].join('\r\n');
 
   const raw = toBase64(mimeMessage).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return { mimeMessage, raw };
+  return {
+    mimeMessage,
+    raw,
+    replyTo,
+    subject: sanitizeHeaderValue(subjectLine),
+    text: body.replace(/\r\n/g, '\n'),
+  };
 }
 
-async function sendGmailNotification(raw: string): Promise<{ ok: true; messageId: string } | { ok: false; error: string }> {
-  const lovableApiKey = process.env['LOVABLE_API_KEY'];
-  const googleMailApiKey = process.env['GOOGLE_MAIL_API_KEY'];
+async function sendGmailNotification(mail: {
+  replyTo: string;
+  subject: string;
+  text: string;
+}): Promise<{ ok: true; messageId: string } | { ok: false; error: string }> {
+  const gmailUser = process.env['GMAIL_USER']?.trim();
+  const gmailAppPassword = process.env['GMAIL_APP_PASSWORD']?.replace(/\s+/g, '');
+  const contactEmail = sanitizeHeaderValue(process.env['CONTACT_EMAIL']?.trim() || CONTACT_RECIPIENT_EMAIL);
 
-  if (!lovableApiKey || !googleMailApiKey) {
-    console.error('[Contact] Gmail connector credentials are missing in the server environment.');
-    return { ok: false, error: 'Gmail connector is not configured.' };
+  if (!gmailUser || !gmailAppPassword) {
+    console.error('[Contact] Gmail SMTP credentials (GMAIL_USER / GMAIL_APP_PASSWORD) are missing in the server environment.');
+    return { ok: false, error: 'Gmail SMTP is not configured.' };
   }
 
-  const response = await fetch(`${GMAIL_GATEWAY_URL}/users/me/messages/send`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${lovableApiKey}`,
-      'X-Connection-Api-Key': googleMailApiKey,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ raw }),
-  });
+  try {
+    const transporter = nodemailer.createTransport({
+      host: 'smtp.gmail.com',
+      port: 465,
+      secure: true,
+      auth: {
+        user: gmailUser,
+        pass: gmailAppPassword,
+      },
+    });
 
-  if (!response.ok) {
-    const errorBody = await response.text();
-    console.error(`[Contact] Gmail API send failed [${response.status}]: ${errorBody}`);
-    return { ok: false, error: `Gmail API request failed [${response.status}]` };
+    const info = await transporter.sendMail({
+      from: `"Portfolio Contact" <${gmailUser}>`,
+      to: contactEmail,
+      replyTo: mail.replyTo,
+      subject: mail.subject,
+      text: mail.text,
+    });
+
+    return { ok: true, messageId: info.messageId || 'sent' };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown SMTP error';
+    console.error(`[Contact] Gmail SMTP send failed: ${message}`);
+    return { ok: false, error: 'Gmail SMTP delivery failed.' };
   }
-
-  const payload = (await response.json()) as { id?: string };
-  return { ok: true, messageId: payload.id ?? 'sent' };
 }
 
 export async function handleContactSubmission(rawInput: unknown): Promise<ContactSubmissionResult> {
@@ -139,34 +160,46 @@ export async function handleContactSubmission(rawInput: unknown): Promise<Contac
     };
   }
 
-  const { data, error } = await supabaseAdmin
-    .from('contact_submissions')
-    .insert({
-      name: parsed.data.name,
-      email: parsed.data.email,
-      subject: parsed.data.subject,
-      message: parsed.data.message,
-    })
-    .select('id')
-    .single();
+  let insertedId: string | undefined;
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('contact_submissions')
+      .insert({
+        name: parsed.data.name,
+        email: parsed.data.email,
+        subject: parsed.data.subject,
+        message: parsed.data.message,
+      })
+      .select('id')
+      .single();
 
-  if (error || !data) {
-    console.error('[Contact] Failed to store contact submission:', error?.message ?? 'unknown error');
+    if (error || !data) {
+      console.error('[Contact] Failed to store contact submission:', error?.message ?? 'unknown error');
+      return {
+        ok: false,
+        error: 'Unable to submit your message right now. Please try again shortly.',
+      };
+    }
+
+    insertedId = data.id;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'unknown error';
+    console.error('[Contact] Database error while storing contact submission:', message);
     return {
       ok: false,
       error: 'Unable to submit your message right now. Please try again shortly.',
     };
   }
 
-  const { raw } = buildContactNotificationEmail({
-    submissionId: data.id,
+  const emailPayload = buildContactNotificationEmail({
+    submissionId: insertedId,
     name: parsed.data.name,
     email: parsed.data.email,
     subject: parsed.data.subject,
     message: parsed.data.message,
   });
 
-  const emailResult = await sendGmailNotification(raw);
+  const emailResult = await sendGmailNotification(emailPayload);
   if (!emailResult.ok) {
     return {
       ok: false,
@@ -174,5 +207,5 @@ export async function handleContactSubmission(rawInput: unknown): Promise<Contac
     };
   }
 
-  return { ok: true, id: data.id };
+  return { ok: true, id: insertedId };
 }
