@@ -7,7 +7,6 @@ import {
 } from './contact-schema';
 
 const FIELD_NAMES: readonly ContactFieldName[] = ['name', 'email', 'subject', 'message'];
-const GMAIL_GATEWAY_URL = 'https://connector-gateway.lovable.dev/google_mail/gmail/v1';
 export const CONTACT_RECIPIENT_EMAIL = 'premchandp.cse@gmail.com';
 
 function toBase64(value: string): string {
@@ -75,33 +74,17 @@ export function buildContactNotificationEmail(input: {
   return { mimeMessage, raw };
 }
 
-async function sendGmailNotification(raw: string): Promise<{ ok: true; messageId: string } | { ok: false; error: string }> {
-  const lovableApiKey = process.env['LOVABLE_API_KEY'];
-  const googleMailApiKey = process.env['GOOGLE_MAIL_API_KEY'];
-
-  if (!lovableApiKey || !googleMailApiKey) {
-    console.error('[Contact] Gmail connector credentials are missing in the server environment.');
-    return { ok: false, error: 'Gmail connector is not configured.' };
-  }
-
-  const response = await fetch(`${GMAIL_GATEWAY_URL}/users/me/messages/send`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${lovableApiKey}`,
-      'X-Connection-Api-Key': googleMailApiKey,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ raw }),
-  });
-
-  if (!response.ok) {
-    const errorBody = await response.text();
-    console.error(`[Contact] Gmail API send failed [${response.status}]: ${errorBody}`);
-    return { ok: false, error: `Gmail API request failed [${response.status}]` };
-  }
-
-  const payload = (await response.json()) as { id?: string };
-  return { ok: true, messageId: payload.id ?? 'sent' };
+// The same normalized message and form session always use the same primary key.
+// The existing database constraint makes concurrent requests and retries atomic.
+export async function contactSubmissionId(input: {
+  name: string; email: string; subject: string; message: string; startedAt: number;
+}): Promise<string> {
+  const bytes = new TextEncoder().encode(JSON.stringify([
+    input.name, input.email, input.subject, input.message, input.startedAt,
+  ]));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
 export async function handleContactSubmission(rawInput: unknown): Promise<ContactSubmissionResult> {
@@ -139,9 +122,12 @@ export async function handleContactSubmission(rawInput: unknown): Promise<Contac
     };
   }
 
+  try {
+  const id = await contactSubmissionId(parsed.data);
   const { data, error } = await supabaseAdmin
     .from('contact_submissions')
     .insert({
+      id,
       name: parsed.data.name,
       email: parsed.data.email,
       subject: parsed.data.subject,
@@ -150,29 +136,28 @@ export async function handleContactSubmission(rawInput: unknown): Promise<Contac
     .select('id')
     .single();
 
+  if (error?.code === '23505') {
+    // Confirm this exact message exists; never update an existing submission.
+    const existing = await supabaseAdmin.from('contact_submissions').select('id')
+      .eq('id', id).eq('name', parsed.data.name).eq('email', parsed.data.email)
+      .eq('subject', parsed.data.subject).eq('message', parsed.data.message).maybeSingle();
+    if (!existing.error && existing.data) return { ok: true, id: existing.data.id };
+  }
+
   if (error || !data) {
     console.error('[Contact] Failed to store contact submission:', error?.message ?? 'unknown error');
     return {
       ok: false,
-      error: 'Unable to submit your message right now. Please try again shortly.',
-    };
-  }
-
-  const { raw } = buildContactNotificationEmail({
-    submissionId: data.id,
-    name: parsed.data.name,
-    email: parsed.data.email,
-    subject: parsed.data.subject,
-    message: parsed.data.message,
-  });
-
-  const emailResult = await sendGmailNotification(raw);
-  if (!emailResult.ok) {
-    return {
-      ok: false,
-      error: 'Your message was saved, but email notification could not be delivered right now. Please try again shortly.',
+      error: 'Your message could not be saved. No email was sent. Please try again shortly.',
     };
   }
 
   return { ok: true, id: data.id };
+  } catch {
+    console.error('[Contact] Contact storage request failed.');
+    return {
+      ok: false,
+      error: 'Saving your message could not be confirmed. No email was sent. Please retry; the same submission will not be saved twice.',
+    };
+  }
 }

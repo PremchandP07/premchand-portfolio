@@ -34,5 +34,5 @@ use the editor.
 - Keep factual content and configurable contact links in a shared data module so unprovided URLs remain unavailable rather than fabricated.
 - Load the Three.js orbit lazily behind ClientOnly because its texture construction depends on browser canvas APIs.
 - Keep visual roles and editorial styles in the global token-based design system so all sections share the same visual identity.
-- Send portfolio contact messages from the browser to a Google Apps Script Web App (URL constant in src/lib/apps-script-contact.ts, script source in google-apps-script/Code.gs) because the owner requires a 100% free mailer; success is shown only when the script returns {ok:true}.
+- Save validated portfolio contact messages through a server function before the browser calls the free Google Apps Script Web App; derive the stored primary key from normalized fields and the form session timestamp so concurrent requests and retries cannot insert duplicates, and show success only after the script returns {ok:true}.
 - Serve the public Google Drive resume PDF through a same-origin TanStack Start server route (`/api/resume`) with `Content-Disposition: attachment` so desktop and mobile browsers download it directly as `Premchand_Resume.pdf` without redirecting to Google Drive.
