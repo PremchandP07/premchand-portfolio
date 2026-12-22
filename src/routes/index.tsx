@@ -1,8 +1,11 @@
 import { ClientOnly, createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
+import { useMutation } from '@tanstack/react-query';
 import { Fragment, lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Activity, ArrowDown, ArrowRight, ArrowUpRight, Award, Box, Check, ChevronDown, ChevronUp, Cloud, Code2, Database, Download, FileText, GitBranch, Github, Layers3, Mail, MapPin, Menu, Monitor, Phone, Play, Server, ShieldCheck, Terminal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { saveThenNotifyContact } from '@/lib/contact-flow';
+import type { AppsScriptPayload } from '@/lib/apps-script-contact';
 import { submitContactMessage } from '@/lib/contact.functions';
 import { contactSubmissionSchema, type ContactFieldName } from '@/lib/contact-schema';
 import { certifications, contact, experiences, pipeline, projects, skillGroups } from '@/lib/portfolio-data';
@@ -43,8 +46,13 @@ function Index() {
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<ContactFieldName, string>>>({});
   const [formFeedback, setFormFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const formStartedAt = useRef<number>(0);
+  const submissionInFlight = useRef(false);
+  const saveContact = useServerFn(submitContactMessage);
+  const contactMutation = useMutation({
+    mutationFn: (payload: AppsScriptPayload) => saveThenNotifyContact(payload, (input) => saveContact({ data: input })),
+    retry: false,
+  });
   const dialog = useRef<HTMLDialogElement>(null);
-  const submitContact = useServerFn(submitContactMessage);
   const currentProject = caseIndex === null ? undefined : projects[caseIndex];
   const currentPipeline = pipeline[pipelineIndex] ?? pipeline[0];
   const toggleExperience = (index: number) => setExpandedItems((current) => current.includes(index) ? current.filter((item) => item !== index) : [...current, index]);
@@ -69,7 +77,7 @@ function Index() {
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (submissionInFlight.current) return;
 
     const form = event.currentTarget;
     const data = new FormData(form);
@@ -98,21 +106,23 @@ function Index() {
 
     setFieldErrors({});
     setFormFeedback(null);
+    submissionInFlight.current = true;
     setIsSubmitting(true);
 
     try {
-      const result = await submitContact({ data: payload });
+      const result = await contactMutation.mutateAsync(payload);
       if (result.ok) {
         form.reset();
         formStartedAt.current = Date.now();
-        setFormFeedback({ type: 'success', message: 'Thank you — your message has been received. I will respond shortly.' });
+        setFormFeedback({ type: 'success', message: 'Thank you — your message has been sent successfully. I will respond shortly.' });
       } else {
-        if (result.fieldErrors) setFieldErrors(result.fieldErrors);
+        setFieldErrors(result.fieldErrors ?? {});
         setFormFeedback({ type: 'error', message: result.error });
       }
     } catch {
       setFormFeedback({ type: 'error', message: 'Unable to submit your message right now. Please try again shortly.' });
     } finally {
+      submissionInFlight.current = false;
       setIsSubmitting(false);
     }
   }
